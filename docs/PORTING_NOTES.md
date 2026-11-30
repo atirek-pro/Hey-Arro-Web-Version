@@ -186,7 +186,7 @@ a documented future option.
 
 ## Mixed language rule
 
-Whisper is never pinned. `server/lang.py`-style detection runs on the transcript: any
+Whisper is never pinned. Detection in `server/lang.py` runs on the transcript: any
 Devanagari → `hindi`; Latin text with enough common Hinglish words (`kaise, karu, kya,
 hai, ko, mein, ...`) → `hinglish`; else `english`. The compose prompt is told to reply in
 that language *and script* and to keep on-screen labels in English exactly as shown

@@ -3,13 +3,18 @@
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import UploadFile as StarletteUploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from server import pipeline
 from server.config import get_settings
+from server.mock.sample import sample_png
+from server.stages import segment, transcribe
 
 WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 
@@ -58,7 +63,64 @@ def status():
         "gemini_key_set": settings.gemini_key_set,
         "model": settings.gemini_model,
         "mode": settings.mode,
+        "whisper": {"model": settings.whisper_model_size, "loaded": transcribe.model_loaded()},
+        "ocr": {"available": segment.tesseract_available(), "languages": settings.ocr_languages},
     }
+
+
+@app.get("/api/sample.png")
+def sample_image():
+    return Response(content=sample_png(), media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+
+async def _read_upload(upload: UploadFile, limit: int, what: str) -> bytes:
+    data = await upload.read(limit + 1)
+    if len(data) > limit:
+        raise pipeline.StageFailed("request", f"The {what} is too large (limit {limit // (1024 * 1024)} MB).", 413)
+    return data
+
+
+@app.post("/api/ask")
+async def ask(request: Request):
+    """Answer one question about one screenshot.
+
+    Multipart fields: ``text`` (typed question) and/or ``audio`` (a recording),
+    and ``screenshot``: an image file, or the string ``sample`` (also the default).
+    """
+    settings = get_settings()
+    try:
+        form = await request.form()
+    except Exception:
+        return error_response(400, "request", "Send the question as multipart form data.")
+
+    try:
+        screenshot = form.get("screenshot")
+        screenshot_bytes = None
+        if isinstance(screenshot, StarletteUploadFile):
+            screenshot_bytes = await _read_upload(screenshot, settings.max_upload_bytes, "screenshot")
+            if not screenshot_bytes:
+                screenshot_bytes = None
+        elif screenshot not in (None, "", "sample"):
+            raise pipeline.StageFailed("request", "screenshot must be an image file or the word 'sample'.")
+
+        audio = form.get("audio")
+        audio_bytes = audio_type = None
+        if isinstance(audio, StarletteUploadFile):
+            audio_bytes = await _read_upload(audio, settings.max_upload_bytes, "recording")
+            audio_type = audio.content_type
+
+        text = form.get("text")
+        text = text if isinstance(text, str) else None
+
+        image, png = await run_in_threadpool(pipeline.prepare_screenshot, screenshot_bytes)
+        result = await run_in_threadpool(
+            pipeline.run, settings, image, png, screenshot_bytes is None, text, audio_bytes, audio_type
+        )
+    except pipeline.StageFailed as exc:
+        return error_response(exc.status, exc.stage, exc.message)
+    finally:
+        await form.close()
+    return result
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

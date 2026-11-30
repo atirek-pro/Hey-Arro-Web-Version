@@ -25,7 +25,7 @@ RUN if [ "$PRELOAD_WHISPER" = "1" ]; then \
       || echo "Whisper preload skipped; it will download on first use"; \
     fi
 
-COPY pytest.ini ./
+COPY pytest.ini .env.example .gitignore ./
 COPY server ./server
 COPY web ./web
 COPY tests ./tests

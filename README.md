@@ -174,7 +174,7 @@ The full reasoning (2–3 options each, scored on startup time, image size, accu
 size) is in [docs/PORTING_NOTES.md](docs/PORTING_NOTES.md):
 
 - **Whisper** is downloaded while the image builds and loaded on the first voice question, so
-  the page loads in about a second and the first voice answer doesn't wait for a download.
+  the page answers within 2 seconds of the container starting and the first voice answer doesn't wait for a download.
 - **Screen sharing** keeps the share open and grabs **one frame** when you ask, like the
   original's one screenshot per question.
 - **Speech** uses the browser's `speechSynthesis`, so there's no extra download. Kokoro (from
@@ -202,7 +202,7 @@ detection and Hindi/Hinglish replies, the "please repeat" rule for unclear audio
 | No sound | Check that the "Speak answers out loud" box is ticked and the tab isn't muted. Some Linux browsers have no voices installed; the answer still plays its marks. |
 | "Microphone permission was denied" | Allow the mic in the address bar. Browsers only allow the mic on `localhost` or HTTPS. |
 | Screen sharing is not offered | Use a desktop Chrome, Edge or Firefox, or upload a screenshot instead. |
-| First voice question is slow | Whisper loads once on the first voice question (about 2 s); later questions are faster. |
+| First voice question is slow | Whisper loads once, on the first voice question (about 5 s in total on a laptop CPU); later questions skip the load. |
 | Port 3000 is in use | Stop the other service, or change the left side of `ports` in `docker-compose.yml`. |
 
 ## License

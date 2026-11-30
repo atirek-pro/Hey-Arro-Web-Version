@@ -31,7 +31,7 @@ def to_wav(data: bytes, folder: Path, content_type: str | None = None) -> Path:
     if shutil.which("ffmpeg") is None:
         raise AudioError("ffmpeg is not installed, so the recording could not be read. Type your question instead.")
 
-    source = Path(folder) / f"question{suffix_for(content_type)}"
+    source = Path(folder) / f"recording{suffix_for(content_type)}"
     target = Path(folder) / "question.wav"
     source.write_bytes(data)
     command = [

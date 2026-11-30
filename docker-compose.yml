@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    image: heyarro-web:latest
+    ports:
+      - "3000:3000"
+    # A missing .env never breaks startup: the app falls back to mock mode.
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
